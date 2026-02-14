@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ujian TKA Matematika SD - Secure Mode</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel untuk JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        body { 
+            background-color: #f0fdfa; 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            color: #0f172a;
+            /* Security: Disable Text Selection & Copy Paste */
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none; 
+        }
+        .fade-in { animation: fadeIn 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+        .shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
+        .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .sticky-nav { position: sticky; top: 0; z-index: 50; backdrop-filter: blur(10px); background-color: rgba(255, 255, 255, 0.9); }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- KONFIGURASI ---
+        const VALID_TOKEN = "GUGUS4";
+        const MAX_VIOLATIONS = 3;
+
+        // --- IKON SVG ---
+        const Icons = {
+            CheckCircle: ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>,
+            XCircle: ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>,
+            ArrowRight: ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>,
+            Refresh: ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
+            CheckSquare: ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>,
+            Shield: ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+            Lock: ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>,
+            AlertTriangle: ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        };
+
+        // --- 15 VISUALISASI SVG ---
+        const Visuals = {
+            GrafikSuhu: () => (
+                <svg viewBox="0 0 250 150" className="w-full h-full max-w-[250px] mx-auto bg-white rounded border border-slate-200">
+                    <line x1="30" y1="120" x2="230" y2="120" stroke="#94a3b8" strokeWidth="2"/>
+                    <line x1="30" y1="20" x2="30" y2="120" stroke="#94a3b8" strokeWidth="2"/>
+                    <polyline points="30,80 70,50 110,90 150,40 190,70 230,60" fill="none" stroke="#ef4444" strokeWidth="3"/>
+                    <circle cx="70" cy="50" r="4" fill="#ef4444"/><text x="70" y="40" fontSize="10" textAnchor="middle">32°</text>
+                    <circle cx="110" cy="90" r="4" fill="#ef4444"/><text x="110" y="105" fontSize="10" textAnchor="middle">24°</text>
+                    <circle cx="150" cy="40" r="4" fill="#ef4444"/><text x="150" y="30" fontSize="10" textAnchor="middle">34°</text>
+                    <text x="70" y="135" fontSize="10" textAnchor="middle">Sen</text>
+                    <text x="110" y="135" fontSize="10" textAnchor="middle">Sel</text>
+                    <text x="150" y="135" fontSize="10" textAnchor="middle">Rab</text>
+                    <text x="190" y="135" fontSize="10" textAnchor="middle">Kam</text>
+                    <text x="230" y="135" fontSize="10" textAnchor="middle">Jum</text>
+                </svg>
+            ),
+            DiagramVenn: () => (
+                <svg viewBox="0 0 200 150" className="w-full h-full max-w-[200px] mx-auto">
+                    <circle cx="70" cy="75" r="50" fill="#fca5a5" opacity="0.6" stroke="#ef4444"/>
+                    <circle cx="130" cy="75" r="50" fill="#93c5fd" opacity="0.6" stroke="#3b82f6"/>
+                    <text x="40" y="75" fontSize="12" fontWeight="bold" fill="#7f1d1d">Suka Bakso</text>
+                    <text x="160" y="75" fontSize="12" fontWeight="bold" fill="#1e3a8a">Suka Mie</text>
+                    <text x="100" y="75" fontSize="14" fontWeight="bold" fill="#4c1d95">5</text>
+                    <text x="40" y="90" fontSize="14" fontWeight="bold" fill="#7f1d1d">15</text>
+                    <text x="160" y="90" fontSize="14" fontWeight="bold" fill="#1e3a8a">10</text>
+                    <rect x="5" y="5" width="190" height="140" fill="none" stroke="#64748b"/>
+                    <text x="180" y="140" fontSize="12" fontWeight="bold" fill="#64748b">3 (Tidak)</text>
+                </svg>
+            ),
+            PolaUbin: () => (
+                <svg viewBox="0 0 200 100" className="w-full h-full max-w-[200px] mx-auto">
+                    <rect x="10" y="30" width="30" height="30" fill="#1e293b"/>
+                    <rect x="50" y="30" width="30" height="30" fill="#1e293b"/>
+                    <rect x="50" y="60" width="30" height="30" fill="#cbd5e1"/>
+                    <rect x="90" y="30" width="30" height="30" fill="#1e293b"/>
+                    <rect x="90" y="60" width="30" height="30" fill="#cbd5e1"/>
+                    <rect x="120" y="60" width="30" height="30" fill="#cbd5e1"/>
+                    <text x="25" y="20" fontSize="10" textAnchor="middle">Pola 1</text>
+                    <text x="65" y="20" fontSize="10" textAnchor="middle">Pola 2</text>
+                    <text x="120" y="20" fontSize="10" textAnchor="middle">Pola 3</text>
+                    <text x="170" y="50" fontSize="24" textAnchor="middle" fill="#64748b">?</text>
+                </svg>
+            ),
+            GelasUkur: () => (
+                <svg viewBox="0 0 150 150" className="w-full h-full max-w-[150px] mx-auto">
+                    <rect x="30" y="20" width="40" height="100" rx="2" fill="#e2e8f0" stroke="#334155" strokeWidth="2"/>
+                    <rect x="32" y="60" width="36" height="58" fill="#3b82f6" opacity="0.6"/>
+                    <line x1="30" y="60" x2="40" y2="60" stroke="#334155"/>
+                    <text x="15" y="62" fontSize="10">600ml</text>
+                    <text x="75" y="70" fontSize="20">→</text>
+                    <rect x="100" y="20" width="40" height="100" rx="2" fill="#e2e8f0" stroke="#334155" strokeWidth="2"/>
+                    <rect x="102" y="40" width="36" height="78" fill="#3b82f6" opacity="0.6"/>
+                    <circle cx="120" cy="100" r="10" fill="#1e293b"/>
+                    <line x1="100" y1="40" x2="110" y2="40" stroke="#334155"/>
+                    <text x="145" y="42" fontSize="10">850ml</text>
+                </svg>
+            ),
+            JamSudut: () => (
+                <svg viewBox="0 0 150 150" className="w-full h-full max-w-[150px] mx-auto bg-white rounded-full shadow border">
+                    <circle cx="75" cy="75" r="65" stroke="#334155" strokeWidth="4" fill="none"/>
+                    <text x="75" y="20" fontSize="12" fontWeight="bold" textAnchor="middle">12</text>
+                    <text x="135" y="80" fontSize="12" fontWeight="bold" textAnchor="middle">3</text>
+                    <text x="75" y="140" fontSize="12" fontWeight="bold" textAnchor="middle">6</text>
+                    <text x="15" y="80" fontSize="12" fontWeight="bold" textAnchor="middle">9</text>
+                    <line x1="75" y1="75" x2="75" y2="25" stroke="#334155" strokeWidth="4" strokeLinecap="round"/>
+                    <line x1="75" y1="75" x2="110" y2="105" stroke="#334155" strokeWidth="5" strokeLinecap="round"/>
+                    <circle cx="75" cy="75" r="4" fill="#ef4444"/>
+                </svg>
+            ),
+            Speedometer: () => (
+                <svg viewBox="0 0 200 120" className="w-full h-full max-w-[200px] mx-auto">
+                    <path d="M20,100 A80,80 0 0,1 180,100" fill="none" stroke="#e2e8f0" strokeWidth="15"/>
+                    <path d="M20,100 A80,80 0 0,1 100,20" fill="none" stroke="#22c55e" strokeWidth="15"/>
+                    <line x1="100" y1="100" x2="100" y2="20" stroke="#1e293b" strokeWidth="4"/>
+                    <circle cx="100" cy="100" r="8" fill="#1e293b"/>
+                    <text x="20" y="115" fontSize="12" fontWeight="bold">0</text>
+                    <text x="100" y="15" fontSize="12" fontWeight="bold" textAnchor="middle">60 km/j</text>
+                    <text x="180" y="115" fontSize="12" fontWeight="bold">120</text>
+                </svg>
+            ),
+            PecahanBar: () => (
+                <svg viewBox="0 0 200 100" className="w-full h-full max-w-[200px] mx-auto">
+                    <rect x="10" y="10" width="180" height="20" fill="#e2e8f0" stroke="#334155"/>
+                    <rect x="10" y="10" width="90" height="20" fill="#3b82f6"/>
+                    <text x="200" y="25" fontSize="12">A</text>
+                    <rect x="10" y="40" width="180" height="20" fill="#e2e8f0" stroke="#334155"/>
+                    <rect x="10" y="40" width="120" height="20" fill="#22c55e"/>
+                    <text x="200" y="55" fontSize="12">B</text>
+                    <rect x="10" y="70" width="180" height="20" fill="#e2e8f0" stroke="#334155"/>
+                    <rect x="10" y="70" width="45" height="20" fill="#f59e0b"/>
+                    <text x="200" y="85" fontSize="12">C</text>
+                </svg>
+            ),
+            Timbangan: () => (
+                <svg viewBox="0 0 200 100" className="w-full h-full max-w-[200px] mx-auto">
+                    <line x1="20" y="30" x2="180" y2="30" stroke="#1e293b" strokeWidth="3"/>
+                    <polygon points="100,30 90,50 110,50" fill="#64748b"/>
+                    <rect x="20" y="30" width="2" height="30" fill="#1e293b"/>
+                    <rect x="10" y="60" width="22" height="20" fill="#fca5a5"/>
+                    <text x="21" y="75" fontSize="10" textAnchor="middle">X</text>
+                    <rect x="180" y="30" width="2" height="30" fill="#1e293b"/>
+                    <circle cx="175" cy="70" r="5" fill="#3b82f6"/>
+                    <circle cx="185" cy="70" r="5" fill="#3b82f6"/>
+                    <circle cx="180" cy="60" r="5" fill="#3b82f6"/>
+                    <text x="180" y="85" fontSize="10" textAnchor="middle">3 kg</text>
+                </svg>
+            ),
+            PieChart: () => (
+                <svg viewBox="0 0 150 150" className="w-full h-full max-w-[150px] mx-auto">
+                    <circle cx="75" cy="75" r="60" fill="#cbd5e1"/>
+                    <path d="M75,75 L75,15 A60,60 0 0,1 135,75 Z" fill="#3b82f6"/>
+                    <path d="M75,75 L135,75 A60,60 0 0,1 75,135 Z" fill="#22c55e"/>
+                    <text x="100" y="50" fontSize="10" fill="#fff" fontWeight="bold">25%</text>
+                    <text x="100" y="100" fontSize="10" fill="#fff" fontWeight="bold">25%</text>
+                    <text x="50" y="75" fontSize="10" fill="#334155" fontWeight="bold">50%</text>
+                </svg>
+            ),
+            BusurDerajat: () => (
+                <svg viewBox="0 0 200 120" className="w-full h-full max-w-[200px] mx-auto">
+                    <path d="M20,100 A80,80 0 0,1 180,100 L100,100 Z" fill="#e0f2fe" stroke="#0ea5e9" opacity="0.5"/>
+                    <line x1="100" y1="100" x2="180" y2="100" stroke="#000" strokeWidth="2"/>
+                    <line x1="100" y1="100" x2="140" y2="30" stroke="#ef4444" strokeWidth="3"/>
+                    <text x="125" y="85" fontSize="12" fontWeight="bold" fill="#ef4444">?</text>
+                    <text x="180" y="115" fontSize="10">0°</text>
+                    <text x="100" y="15" fontSize="10" textAnchor="middle">90°</text>
+                    <text x="20" y="115" fontSize="10">180°</text>
+                </svg>
+            ),
+            JaringLimas: () => (
+                <svg viewBox="0 0 150 150" className="w-full h-full max-w-[150px] mx-auto">
+                    <rect x="50" y="50" width="50" height="50" fill="#e2e8f0" stroke="#334155"/>
+                    <polygon points="50,50 75,10 100,50" fill="#cbd5e1" stroke="#334155"/>
+                    <polygon points="100,50 140,75 100,100" fill="#cbd5e1" stroke="#334155"/>
+                    <polygon points="50,100 75,140 100,100" fill="#cbd5e1" stroke="#334155"/>
+                    <polygon points="50,50 10,75 50,100" fill="#cbd5e1" stroke="#334155"/>
+                </svg>
+            ),
+            DenahTanah: () => (
+                <svg viewBox="0 0 200 150" className="w-full h-full max-w-[200px] mx-auto">
+                    <path d="M20,120 L180,120 L150,40 L50,40 Z" fill="#dcfce7" stroke="#16a34a" strokeWidth="3"/>
+                    <text x="100" y="135" fontSize="12" textAnchor="middle" fontWeight="bold">20 m</text>
+                    <text x="100" y="35" fontSize="12" textAnchor="middle" fontWeight="bold">12 m</text>
+                    <line x1="50" y1="40" x2="50" y2="120" stroke="#16a34a" strokeDasharray="4"/>
+                    <text x="40" y="80" fontSize="12" textAnchor="end" fontWeight="bold">8 m</text>
+                </svg>
+            ),
+            BangunRuangGabung: () => (
+                <svg viewBox="0 0 150 200" className="w-full h-full max-w-[150px] mx-auto">
+                    <rect x="40" y="100" width="70" height="60" fill="#e2e8f0" stroke="#334155" strokeWidth="2"/>
+                    <polygon points="40,100 60,80 130,80 110,100" fill="#cbd5e1" stroke="#334155" strokeWidth="2"/>
+                    <polygon points="110,100 130,80 130,140 110,160" fill="#94a3b8" stroke="#334155" strokeWidth="2"/>
+                    <rect x="55" y="50" width="40" height="40" fill="#bfdbfe" stroke="#1d4ed8" strokeWidth="2"/>
+                    <polygon points="55,50 65,40 105,40 95,50" fill="#93c5fd" stroke="#1d4ed8" strokeWidth="2"/>
+                    <polygon points="95,50 105,40 105,80 95,90" fill="#60a5fa" stroke="#1d4ed8" strokeWidth="2"/>
+                </svg>
+            ),
+            RuteJalan: () => (
+                <svg viewBox="0 0 200 150" className="w-full h-full max-w-[200px] mx-auto bg-slate-50 rounded border">
+                    <line x1="20" y="130" x2="180" y2="130" stroke="#334155" strokeWidth="4"/>
+                    <line x1="180" y1="130" x2="180" y2="20" stroke="#334155" strokeWidth="4"/>
+                    <circle cx="20" cy="130" r="5" fill="#ef4444"/>
+                    <text x="20" y="145" fontSize="10" textAnchor="middle" fontWeight="bold">Rumah</text>
+                    <circle cx="180" cy="20" r="5" fill="#3b82f6"/>
+                    <text x="160" y="25" fontSize="10" textAnchor="end" fontWeight="bold">Sekolah</text>
+                    <text x="100" y="120" fontSize="10" textAnchor="middle">4 km</text>
+                    <text x="165" y="80" fontSize="10" textAnchor="end">3 km</text>
+                    <line x1="20" y1="130" x2="180" y2="20" stroke="#ef4444" strokeWidth="2" strokeDasharray="4"/>
+                </svg>
+            ),
+            BotolObat: () => (
+                <svg viewBox="0 0 100 150" className="w-full h-full max-w-[100px] mx-auto">
+                    <rect x="25" y="40" width="50" height="80" rx="5" fill="#a5f3fc" stroke="#0891b2" strokeWidth="2"/>
+                    <rect x="35" y="20" width="30" height="20" fill="#cbd5e1" stroke="#334155" strokeWidth="2"/>
+                    <line x1="25" y1="60" x2="75" y2="60" stroke="#0891b2"/>
+                    <line x1="25" y1="80" x2="75" y2="80" stroke="#0891b2"/>
+                    <line x1="25" y1="100" x2="75" y2="100" stroke="#0891b2"/>
+                    <text x="50" y="140" fontSize="10" fontWeight="bold" textAnchor="middle" fill="#0e7490">250 ml</text>
+                </svg>
+            )
+        };
+
+        // --- DATA SOAL TERPADU (30 HOTS V3) ---
+        const questions = [
+            {
+                id: 'q1', type: 'single', visual: 'GrafikSuhu', category: 'Analisis Data',
+                text: 'Badan Meteorologi mencatat suhu harian di sebuah kota pegunungan selama 5 hari kerja (Senin-Jumat). Grafik garis di atas menunjukkan fluktuasi suhu pada siang hari. Seorang petani ingin menanam bibit stroberi yang membutuhkan suhu stabil di bawah 30°C agar tidak layu. Berdasarkan data grafik, berapa harikah petani tersebut memiliki kondisi suhu yang aman untuk menanam bibit stroberinya?',
+                options: ['1 hari', '2 hari', '3 hari', '4 hari'],
+                correctAnswer: '1 hari',
+                explanation: 'Hari dengan suhu di bawah 30°C berdasarkan grafik hanya terlihat pada hari Selasa (24°C). Hari lainnya di atas atau pas 30°C.'
+            },
+            {
+                id: 'q2', type: 'complex', category: 'Aritmatika Sosial',
+                text: 'Ibu ingin membeli paket sembako. Di Supermarket A, paket berisi 5 kg beras dan 2 liter minyak dijual seharga Rp90.000. Di Supermarket B, paket yang sama dijual dengan harga Rp100.000 namun ada diskon 15%. Ibu membawa uang Rp200.000 dan ingin membeli 2 paket. Manakah pernyataan analisis belanja yang benar? (Pilih 2)',
+                options: [
+                    'Harga satu paket di Supermarket B setelah diskon adalah Rp85.000.',
+                    'Supermarket A lebih murah daripada Supermarket B.',
+                    'Dengan uang Rp200.000, Ibu bisa membeli 2 paket di Supermarket B dan masih mendapat kembalian Rp30.000.',
+                    'Selisih harga per paket antara kedua supermarket adalah Rp10.000.'
+                ],
+                correctAnswer: ['Harga satu paket di Supermarket B setelah diskon adalah Rp85.000.', 'Dengan uang Rp200.000, Ibu bisa membeli 2 paket di Supermarket B dan masih mendapat kembalian Rp30.000.'],
+                explanation: 'Supermarket B: 100rb - 15% = 85rb. Beli 2 = 170rb. Kembali = 200rb - 170rb = 30rb.'
+            },
+            {
+                id: 'q3', type: 'matrix', visual: 'DiagramVenn', category: 'Himpunan Data',
+                text: 'Wali kelas 6 melakukan survei terhadap 33 siswa mengenai jajanan favorit: Bakso dan Mie Ayam. Angka dalam lingkaran menunjukkan banyaknya siswa. Analisislah data tersebut.',
+                rows: [
+                    { id: 'r1', text: 'Jumlah siswa yang menyukai Bakso saja ada 15 anak.', isTrue: true },
+                    { id: 'r2', text: 'Siswa yang menyukai kedua makanan tersebut berjumlah 10 anak.', isTrue: false },
+                    { id: 'r3', text: 'Total seluruh siswa yang disurvei sesuai diagram adalah 33 anak.', isTrue: true }
+                ],
+                explanation: 'Suka Bakso saja (15). Suka keduanya (5). Suka Mie saja (10). Tidak suka (3). Total 33.'
+            },
+            {
+                id: 'q4', type: 'single', category: 'Waktu & Durasi',
+                text: 'Proyek perbaikan jembatan desa direncanakan selesai dalam waktu 4 minggu 5 hari. Namun, karena cuaca buruk, pekerjaan terhenti selama 10 hari. Berapa hari sisa waktu efektif yang dimiliki pekerja untuk menyelesaikan jembatan tersebut?',
+                options: ['23 hari', '25 hari', '33 hari', '35 hari'],
+                correctAnswer: '23 hari',
+                explanation: 'Target = (4x7)+5 = 33 hari. Hilang 10 hari. Sisa = 23 hari.'
+            },
+            {
+                id: 'q5', type: 'complex', visual: 'PolaUbin', category: 'Pola Bilangan',
+                text: 'Seorang tukang bangunan sedang menyusun pola ubin hitam dan abu-abu. Pola 1 (1 hitam). Pola 2 (1 hitam, 1 abu). Pola 3 (1 hitam, 2 abu). Tentukan prediksi untuk Pola ke-10. (Pilih 2)',
+                options: [
+                    'Pada Pola ke-10, akan terdapat 1 ubin hitam.',
+                    'Pada Pola ke-10, akan terdapat 10 ubin abu-abu.',
+                    'Total ubin (hitam + abu-abu) pada Pola ke-10 adalah 10 buah.',
+                    'Jumlah ubin abu-abu selalu bertambah satu di setiap pola berikutnya.'
+                ],
+                correctAnswer: ['Pada Pola ke-10, akan terdapat 1 ubin hitam.', 'Jumlah ubin abu-abu selalu bertambah satu di setiap pola berikutnya.'],
+                explanation: 'Hitam selalu 1. Abu-abu selalu n-1. Pola 10 = 9 abu-abu. Total 10 ubin.'
+            },
+            {
+                id: 'q6', type: 'matrix', category: 'Pecahan Cerita',
+                text: 'Ibu membeli kue bolu gulung sepanjang 30 cm. Potongan pertama 1/3 bagian. Potongan kedua 40% bagian. Potongan ketiga sisanya. Tentukan kebenaran ukuran kue tersebut.',
+                rows: [
+                    { id: 'r1', text: 'Potongan pertama panjangnya 10 cm.', isTrue: true },
+                    { id: 'r2', text: 'Potongan kedua lebih panjang daripada potongan pertama.', isTrue: true },
+                    { id: 'r3', text: 'Sisa kue (potongan ketiga) panjangnya 9 cm.', isTrue: false }
+                ],
+                explanation: 'Pot 1 = 10cm. Pot 2 = 12cm. Pot 3 = 8cm.'
+            },
+            {
+                id: 'q7', type: 'single', visual: 'GelasUkur', category: 'Volume Benda',
+                text: 'Siti menuangkan air ke gelas ukur hingga 600 ml. Ia memasukkan batu, air naik menjadi 850 ml. Berapakah volume batu karang tersebut dalam sentimeter kubik (cc)?',
+                options: ['150 cc', '250 cc', '850 cc', '1450 cc'],
+                correctAnswer: '250 cc',
+                explanation: '850 - 600 = 250 ml = 250 cc.'
+            },
+            {
+                id: 'q8', type: 'complex', category: 'Logika Antrian',
+                text: 'Andi urutan ke-5. Budi urutan ke-20. Loket melayani 2 orang per menit. Analisis situasi antrian mereka. (Pilih 2)',
+                options: [
+                    'Ada 14 orang yang mengantre di antara Andi dan Budi.',
+                    'Cici berada pada urutan ke-12 dari depan.',
+                    'Budi harus menunggu sekitar 10 menit sampai gilirannya tiba (dihitung dari awal buka).',
+                    'Selisih posisi antrian Budi dan Cici adalah 8 orang.'
+                ],
+                correctAnswer: ['Ada 14 orang yang mengantre di antara Andi dan Budi.', 'Budi harus menunggu sekitar 10 menit sampai gilirannya tiba (dihitung dari awal buka).'],
+                explanation: 'Antara 5 dan 20 ada 14 orang. Budi (20) / 2 = 10 menit.'
+            },
+            {
+                id: 'q9', type: 'matrix', visual: 'JamSudut', category: 'Sudut',
+                text: 'Jam dinding menunjukkan pukul 04.00. Evaluasi pernyataan berikut.',
+                rows: [
+                    { id: 'r1', text: 'Sudut terkecil yang terbentuk adalah 120 derajat.', isTrue: true },
+                    { id: 'r2', text: 'Jenis sudut yang terbentuk adalah sudut lancip.', isTrue: false },
+                    { id: 'r3', text: 'Jika waktu berjalan 1 jam lagi (pukul 05.00), sudutnya akan menjadi 150 derajat.', isTrue: true }
+                ],
+                explanation: '04.00 = 4 x 30 = 120 derajat (Tumpul). 05.00 = 150 derajat.'
+            },
+            {
+                id: 'q10', type: 'single', category: 'Kecepatan',
+                text: 'Ayah motoran 15 km selama 30 menit. Pulangnya macet jadi 45 menit. Berapakah kecepatan rata-rata perjalanan Ayah untuk rute pulang-pergi (PP)?',
+                options: ['20 km/jam', '24 km/jam', '30 km/jam', '40 km/jam'],
+                correctAnswer: '24 km/jam',
+                explanation: 'Total jarak 30 km. Total waktu 75 menit (1.25 jam). Kec = 30/1.25 = 24.'
+            },
+            {
+                id: 'q11', type: 'complex', visual: 'BangunRuangGabung', category: 'Volume Gabungan',
+                text: 'Adik menumpuk kubus (rusuk 5 cm) di atas balok (10x5x8 cm). Analisislah properti bangun gabungan ini. (Pilih 2)',
+                options: [
+                    'Volume kubus bagian atas adalah 125 cm³.',
+                    'Volume balok bagian bawah adalah 400 cm³.',
+                    'Total volume gabungan bangun tersebut adalah 525 cm³.',
+                    'Tinggi total bangunan mainan tersebut adalah 15 cm.'
+                ],
+                correctAnswer: ['Volume kubus bagian atas adalah 125 cm³.', 'Total volume gabungan bangun tersebut adalah 525 cm³.'],
+                explanation: 'V Kubus=125. V Balok=400. Total=525.'
+            },
+            {
+                id: 'q12', type: 'matrix', category: 'Satuan Kuantitas',
+                text: 'Bu Guru membeli 2 gros pensil, 4 lusin buku tulis, dan 1 kodi tempat pensil. Verifikasi jumlah barang yang dibeli.',
+                rows: [
+                    { id: 'r1', text: 'Jumlah pensil yang dibeli adalah 288 buah.', isTrue: true },
+                    { id: 'r2', text: 'Jumlah buku tulis lebih sedikit daripada jumlah tempat pensil.', isTrue: false },
+                    { id: 'r3', text: 'Total seluruh item alat tulis tersebut adalah 356 buah.', isTrue: true }
+                ],
+                explanation: '2 Gros=288. 4 Lusin=48. 1 Kodi=20. Total=356.'
+            },
+            {
+                id: 'q13', type: 'single', visual: 'DenahTanah', category: 'Luas Trapesium',
+                text: 'Pak Tani menjual sawah trapesium (sejajar 12m & 20m, tinggi 8m) seharga Rp1.000.000/m². Berapa total uang yang diterima?',
+                options: ['Rp 128.000.000', 'Rp 160.000.000', 'Rp 256.000.000', 'Rp 320.000.000'],
+                correctAnswer: 'Rp 128.000.000',
+                explanation: 'Luas = 1/2 x (12+20) x 8 = 128 m². x 1 Juta = 128 Juta.'
+            },
+            {
+                id: 'q14', type: 'complex', category: 'Statistika',
+                text: 'Nilai ulangan: 80, 75, 90, 85, 80. Manakah pernyataan statistik yang benar? (Pilih 2)',
+                options: [
+                    'Modus dari data nilai tersebut adalah 80.',
+                    'Rata-rata nilai kelima siswa adalah 85.',
+                    'Jangkauan (selisih nilai tertinggi dan terendah) adalah 15.',
+                    'Median (nilai tengah) data setelah diurutkan adalah 80.'
+                ],
+                correctAnswer: ['Modus dari data nilai tersebut adalah 80.', 'Jangkauan (selisih nilai tertinggi dan terendah) adalah 15.'],
+                explanation: 'Modus 80. Range 90-75=15. Median 80. Rata-rata 82.'
+            },
+            {
+                id: 'q15', type: 'matrix', visual: 'Speedometer', category: 'Jarak Waktu',
+                text: 'Speedometer menunjukkan 60 km/jam konstan selama 1,5 jam. Tentukan kebenaran pernyataan.',
+                rows: [
+                    { id: 'r1', text: 'Dalam waktu 1 jam, mobil Ayah menempuh jarak 60 km.', isTrue: true },
+                    { id: 'r2', text: 'Total jarak yang ditempuh selama 1,5 jam adalah 100 km.', isTrue: false },
+                    { id: 'r3', text: 'Jika Ayah ingin menempuh jarak 120 km, ia butuh waktu 2 jam.', isTrue: true }
+                ],
+                explanation: '1.5 jam x 60 = 90 km (bukan 100).'
+            },
+            {
+                id: 'q16', type: 'single', category: 'Peluang',
+                text: 'Kotak berisi 5 bola merah, 3 bola biru, 2 bola kuning. Berapakah peluang terambil bola biru?',
+                options: ['3/10', '1/5', '1/2', '3/5'],
+                correctAnswer: '3/10',
+                explanation: 'Biru 3. Total 10. Peluang 3/10.'
+            },
+            {
+                id: 'q17', type: 'complex', visual: 'PecahanBar', category: 'Pecahan',
+                text: 'Batang A (1/2), Batang B (2/3), Batang C (1/4). Analisislah hubungan ketiga pecahan tersebut. (Pilih 2)',
+                options: [
+                    'Batang B (2/3) adalah yang terpanjang di antara ketiganya.',
+                    'Gabungan panjang Batang A dan Batang C setara dengan 3/4.',
+                    'Selisih panjang antara Batang A dan Batang C adalah 1/4.',
+                    'Batang C lebih panjang daripada Batang A.'
+                ],
+                correctAnswer: ['Batang B (2/3) adalah yang terpanjang di antara ketiganya.', 'Gabungan panjang Batang A dan Batang C setara dengan 3/4.'],
+                explanation: 'B(0.66) paling panjang. A(0.5)+C(0.25)=0.75.'
+            },
+            {
+                id: 'q18', type: 'matrix', category: 'Bilangan',
+                text: 'Tentang angka 12 dan 15. Ujilah kesimpulan berikut.',
+                rows: [
+                    { id: 'r1', text: 'Angka 2 adalah satu-satunya bilangan prima yang genap.', isTrue: true },
+                    { id: 'r2', text: 'KPK dari 12 dan 15 adalah 45.', isTrue: false },
+                    { id: 'r3', text: 'Faktor persekutuan (FPB) dari 12 dan 15 adalah 3.', isTrue: true }
+                ],
+                explanation: 'KPK 12,15 adalah 60.'
+            },
+            {
+                id: 'q19', type: 'single', visual: 'Timbangan', category: 'Aljabar',
+                text: 'Timbangan seimbang. Kiri: Kotak X + 1 kg. Kanan: 3 kg. Berapakah berat kotak X?',
+                options: ['1 kg', '2 kg', '3 kg', '4 kg'],
+                correctAnswer: '2 kg',
+                explanation: 'X + 1 = 3 -> X = 2.'
+            },
+            {
+                id: 'q20', type: 'complex', category: 'Debit',
+                text: 'Kran bocor 5 ml/menit. Ember 10 liter. Analisislah kejadian ini. (Pilih 2)',
+                options: [
+                    'Dalam satu jam, air yang terbuang mencapai 300 ml.',
+                    'Dalam sehari (24 jam), air yang terbuang mencapai 7,2 liter.',
+                    'Ember akan penuh dalam waktu kurang dari 20 jam.',
+                    'Debit kebocoran tersebut setara dengan 30 liter/jam.'
+                ],
+                correctAnswer: ['Dalam satu jam, air yang terbuang mencapai 300 ml.', 'Dalam sehari (24 jam), air yang terbuang mencapai 7,2 liter.'],
+                explanation: '60x5=300ml/jam. 24x300=7200ml=7.2L.'
+            },
+            {
+                id: 'q21', type: 'matrix', visual: 'PieChart', category: 'Persentase',
+                text: 'Uang saku Andi Rp400.000. Tabung 50%, Jajan 25%, Buku 25%. Validasi pernyataan berikut.',
+                rows: [
+                    { id: 'r1', text: 'Uang yang ditabung Andi sebesar Rp200.000.', isTrue: true },
+                    { id: 'r2', text: 'Uang untuk beli buku lebih besar daripada uang jajan.', isTrue: false },
+                    { id: 'r3', text: 'Total uang untuk jajan dan buku adalah Rp200.000.', isTrue: true }
+                ],
+                explanation: 'Tabung 200rb. Buku=Jajan=100rb.'
+            },
+            {
+                id: 'q22', type: 'single', category: 'Koordinat',
+                text: 'Titik A(2,1), B(2,5), C(6,5). Bangun apa yang terbentuk dan berapa luasnya?',
+                options: ['Segitiga Siku-siku, Luas 8', 'Segitiga Siku-siku, Luas 10', 'Persegi, Luas 16', 'Persegi Panjang, Luas 12'],
+                correctAnswer: 'Segitiga Siku-siku, Luas 8',
+                explanation: 'Alas=4, Tinggi=4. Luas=8.'
+            },
+            {
+                id: 'q23', type: 'complex', category: 'Pola Bilangan',
+                text: 'Pola segitiga kelereng: 1, 3, 6... Analisislah. (Pilih 2)',
+                options: [
+                    'Untuk membuat pola segitiga dengan dasar 5 kelereng, butuh total 15 kelereng.',
+                    'Pola ini dikenal dengan nama Barisan Bilangan Persegi.',
+                    'Jumlah kelereng pada pola ke-6 adalah 21 butir.',
+                    'Selisih kelereng antara pola ke-4 dan ke-5 adalah 4 butir.'
+                ],
+                correctAnswer: ['Untuk membuat pola segitiga dengan dasar 5 kelereng, butuh total 15 kelereng.', 'Jumlah kelereng pada pola ke-6 adalah 21 butir.'],
+                explanation: 'Pola ke-5=15. Pola ke-6=21.'
+            },
+            {
+                id: 'q24', type: 'matrix', category: 'Sifat Bangun',
+                text: 'Segiempat: 4 sisi sama panjang, tidak siku-siku, diagonal tegak lurus. Tebak sifatnya.',
+                rows: [
+                    { id: 'r1', text: 'Bangun tersebut pasti adalah Persegi.', isTrue: false },
+                    { id: 'r2', text: 'Bangun tersebut adalah Belah Ketupat.', isTrue: true },
+                    { id: 'r3', text: 'Bangun tersebut memiliki 2 simetri lipat.', isTrue: true }
+                ],
+                explanation: 'Itu Belah Ketupat.'
+            },
+            {
+                id: 'q25', type: 'single', visual: 'RuteJalan', category: 'Pythagoras',
+                text: 'Budi jalan 4 km Timur, lalu 3 km Utara. Berapa selisih jarak tempuh Budi dibanding jalan lurus (miring)?',
+                options: ['1 km', '2 km', '5 km', '7 km'],
+                correctAnswer: '2 km',
+                explanation: 'Jalan belok=7. Lurus=5. Selisih=2.'
+            },
+            {
+                id: 'q26', type: 'complex', category: 'Pecahan',
+                text: 'Gula 3,5 kg + 2,5 kg. Dipakai 40%. Analisislah sisa gula. (Pilih 2)',
+                options: [
+                    'Total persediaan gula sebelum dipakai adalah 6 kg.',
+                    'Gula yang digunakan untuk membuat kue adalah 2,4 kg.',
+                    'Sisa gula ibu sekarang adalah 3,6 kg.',
+                    'Sisa gula ibu kurang dari 3 kg.'
+                ],
+                correctAnswer: ['Total persediaan gula sebelum dipakai adalah 6 kg.', 'Sisa gula ibu sekarang adalah 3,6 kg.'],
+                explanation: 'Total 6kg. Sisa 60% = 3.6kg.'
+            },
+            {
+                id: 'q27', type: 'matrix', visual: 'BusurDerajat', category: 'Sudut',
+                text: 'Pengukuran sudut menunjukkan 135 derajat. Evaluasi.',
+                rows: [
+                    { id: 'r1', text: 'Sudut yang terukur adalah 135 derajat.', isTrue: true },
+                    { id: 'r2', text: 'Sudut tersebut termasuk jenis sudut lancip.', isTrue: false },
+                    { id: 'r3', text: 'Pelurus dari sudut tersebut adalah 45 derajat.', isTrue: true }
+                ],
+                explanation: '135 derajat adalah tumpul.'
+            },
+            {
+                id: 'q28', type: 'single', category: 'Suhu',
+                text: 'Daging -5°C dipanaskan. Naik 4°C per 2 menit. Suhu setelah 10 menit?',
+                options: ['15°C', '20°C', '25°C', '35°C'],
+                correctAnswer: '15°C',
+                explanation: 'Naik 5 kali x 4 = 20. Akhir = -5 + 20 = 15.'
+            },
+            {
+                id: 'q29', type: 'complex', visual: 'JaringLimas', category: 'Bangun Ruang',
+                text: 'Jaring-jaring 1 persegi dan 4 segitiga. Bangun apa? (Pilih 2)',
+                options: [
+                    'Bangun tersebut adalah Limas Segi Empat.',
+                    'Bangun tersebut memiliki total 5 sisi.',
+                    'Bangun tersebut adalah Prisma Segitiga.',
+                    'Bangun tersebut memiliki 8 titik sudut.'
+                ],
+                correctAnswer: ['Bangun tersebut adalah Limas Segi Empat.', 'Bangun tersebut memiliki total 5 sisi.'],
+                explanation: 'Limas segi empat punya 5 sisi dan 5 titik sudut.'
+            },
+            {
+                id: 'q30', type: 'matrix', visual: 'BotolObat', category: 'Volume',
+                text: 'Obat 250 ml. Minum 3x5ml sehari. Evaluasi untuk 5 hari.',
+                rows: [
+                    { id: 'r1', text: 'Dosis harian yang diminum anak adalah 15 ml.', isTrue: true },
+                    { id: 'r2', text: 'Selama 5 hari, total obat yang diminum adalah 75 ml.', isTrue: true },
+                    { id: 'r3', text: 'Satu botol obat akan habis tepat dalam waktu 10 hari.', isTrue: false }
+                ],
+                explanation: 'Habis dalam 16 hari lebih.'
+            }
+        ];
+
+        // --- KOMPONEN UTAMA ---
+        const App = () => {
+            const [screen, setScreen] = useState('token'); // 'token', 'quiz', 'result', 'disqualified'
+            const [userAnswers, setUserAnswers] = useState({});
+            const [scoreInfo, setScoreInfo] = useState({ correct: 0, total: 30, percent: 0 });
+            const [submitted, setSubmitted] = useState(false);
+            const [tokenInput, setTokenInput] = useState('');
+            const [tokenError, setTokenError] = useState('');
+            const [violationCount, setViolationCount] = useState(0);
+
+            // Security Hook
+            useEffect(() => {
+                if (screen !== 'quiz') return;
+
+                const handleVisibilityChange = () => {
+                    if (document.hidden) {
+                        setViolationCount(prev => {
+                            const newCount = prev + 1;
+                            if (newCount >= MAX_VIOLATIONS) {
+                                setScreen('disqualified');
+                            } else {
+                                alert(`PERINGATAN KEAMANAN! (${newCount}/${MAX_VIOLATIONS})\nAnda terdeteksi meninggalkan halaman ujian.\nJika mencapai 3 kali, Anda akan didiskualifikasi.`);
+                            }
+                            return newCount;
+                        });
+                    }
+                };
+
+                const preventContext = (e) => e.preventDefault();
+                const preventKeys = (e) => {
+                    if (e.key === 'F12' || (e.ctrlKey && e.key === 'u') || (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'C'))) {
+                        e.preventDefault();
+                    }
+                };
+
+                document.addEventListener("visibilitychange", handleVisibilityChange);
+                document.addEventListener('contextmenu', preventContext);
+                document.addEventListener('keydown', preventKeys);
+                
+                return () => {
+                    document.removeEventListener("visibilitychange", handleVisibilityChange);
+                    document.removeEventListener('contextmenu', preventContext);
+                    document.removeEventListener('keydown', preventKeys);
+                };
+            }, [screen]);
+
+            const handleTokenSubmit = (e) => {
+                e.preventDefault();
+                if (tokenInput.toUpperCase() === VALID_TOKEN) {
+                    setScreen('quiz');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                    setTokenError('Token tidak valid. Silakan coba lagi.');
+                }
+            };
+
+            const handleAnswer = (qId, val, type) => {
+                if(submitted) return;
+                setUserAnswers(prev => {
+                    if (type === 'complex') {
+                        const curr = prev[qId] || [];
+                        if (curr.includes(val)) return { ...prev, [qId]: curr.filter(x => x !== val) };
+                        if (curr.length < 2) return { ...prev, [qId]: [...curr, val] };
+                        return prev;
+                    }
+                    if (type === 'matrix') {
+                        const curr = prev[qId] || {};
+                        // Fix: Menggunakan val.rowId sebagai key
+                        return { ...prev, [qId]: { ...curr, [val.rowId]: val.choice } };
+                    }
+                    return { ...prev, [qId]: val };
+                });
+            };
+
+            const checkCorrect = (qs, ans) => {
+                if (!ans) return false;
+                if (qs.type === 'single') return ans === qs.correctAnswer;
+                if (qs.type === 'complex') return ans.length === 2 && ans.every(a => qs.correctAnswer.includes(a));
+                if (qs.type === 'matrix') return qs.rows.every(r => ans[r.id] === r.isTrue);
+                return false;
+            };
+
+            const finish = () => {
+                let correct = 0;
+                questions.forEach(qs => { if (checkCorrect(qs, userAnswers[qs.id])) correct++; });
+                setScoreInfo({
+                    correct: correct,
+                    total: questions.length,
+                    percent: Math.round((correct / questions.length) * 100)
+                });
+                setSubmitted(true);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+
+            const reset = () => {
+                setSubmitted(false);
+                setUserAnswers({});
+                setScreen('token'); // Kembali ke token
+                setTokenInput('');
+                setViolationCount(0);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+
+            if (screen === 'token') return (
+                <div className="min-h-screen flex items-center justify-center p-4 bg-slate-50">
+                    <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-slate-100 fade-in">
+                        <div className="text-center mb-8">
+                            <div className="bg-teal-500 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg shadow-teal-200">
+                                <Icons.Lock className="w-8 h-8 text-white" />
+                            </div>
+                            <h1 className="text-2xl font-extrabold text-slate-800">Ujian TKA Matematika</h1>
+                            <p className="text-slate-500 text-sm mt-2">Masukkan token ujian untuk memulai.</p>
+                        </div>
+                        <form onSubmit={handleTokenSubmit}>
+                            <input 
+                                type="text" 
+                                value={tokenInput}
+                                onChange={(e) => {setTokenInput(e.target.value); setTokenError('');}}
+                                className="w-full p-4 rounded-xl border-2 border-slate-200 mb-4 text-center font-bold text-xl tracking-widest uppercase focus:border-teal-500 focus:outline-none"
+                                placeholder="TOKEN"
+                            />
+                            {tokenError && <p className="text-rose-500 text-sm text-center mb-4 font-bold shake">{tokenError}</p>}
+                            <button type="submit" className="w-full bg-slate-900 text-white py-4 rounded-xl font-bold hover:bg-slate-800 transition shadow-lg">
+                                Masuk Ujian
+                            </button>
+                        </form>
+                        <div className="mt-6 text-center text-xs text-slate-400">
+                            <p>Sistem diawasi. Jangan berpindah tab.</p>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            if (screen === 'disqualified') return (
+                <div className="min-h-screen flex items-center justify-center p-4 bg-rose-50">
+                    <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl p-8 border-2 border-rose-200 text-center shake">
+                        <div className="bg-rose-500 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-rose-200">
+                            <Icons.AlertTriangle className="w-10 h-10 text-white" />
+                        </div>
+                        <h1 className="text-3xl font-black text-rose-600 mb-2">DISKUALIFIKASI</h1>
+                        <p className="text-slate-600 mb-6">
+                            Anda terdeteksi melakukan pelanggaran keamanan sebanyak 3 kali. Ujian dihentikan secara otomatis.
+                        </p>
+                        <div className="bg-rose-50 p-4 rounded-xl border border-rose-100 text-rose-800 text-sm font-bold">
+                            Silakan lapor kepada pengawas ujian.
+                        </div>
+                        <button onClick={() => window.location.reload()} className="mt-8 text-slate-400 text-xs hover:text-slate-600 underline">
+                            Muat Ulang Halaman
+                        </button>
+                    </div>
+                </div>
+            );
+
+            // QUIZ & RESULT SCREEN (SCROLL MODE)
+            return (
+                <div className="min-h-screen bg-slate-50 font-sans pb-20">
+                    {/* Header Sticky */}
+                    <div className="sticky-nav border-b border-slate-200 px-4 py-3 shadow-sm mb-8">
+                        <div className="max-w-3xl mx-auto flex justify-between items-center">
+                            <h2 className="font-bold text-slate-800 flex items-center gap-2">
+                                <Icons.CheckSquare className="w-5 h-5 text-teal-600"/> TKA SD
+                            </h2>
+                            <div className="flex items-center gap-3">
+                                {!submitted && (
+                                    <div className="flex items-center gap-1 text-xs font-bold text-rose-600 bg-rose-50 px-2 py-1 rounded border border-rose-100">
+                                        <Icons.Shield className="w-3 h-3"/> {violationCount}/3
+                                    </div>
+                                )}
+                                {submitted && (
+                                    <div className="bg-slate-900 text-white px-4 py-1 rounded-full text-sm font-bold flex items-center gap-2">
+                                        <Icons.Target className="w-4 h-4"/> Nilai: {scoreInfo.percent}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="max-w-3xl mx-auto px-4 space-y-8 fade-in">
+                        {/* Header Info */}
+                        {!submitted && (
+                            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center relative overflow-hidden">
+                                <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-teal-400 to-blue-500"></div>
+                                <h1 className="text-3xl font-black text-slate-800 mb-2">Latihan TKA Matematika SD</h1>
+                                <p className="text-indigo-600 font-bold text-lg mb-4">Paket Soal By Gugus 4 Kec. Pasean</p>
+                                <div className="inline-block bg-slate-100 px-4 py-2 rounded-lg border border-slate-200">
+                                    <p className="text-slate-600 text-sm font-medium flex items-center gap-2">
+                                        <Icons.CheckCircle className="w-4 h-4"/> Paket soal Berjumlah 30 soal sesuai dengan kisi-kisi PUSPERNAS
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
+                        {submitted && (
+                            <div className="bg-white rounded-3xl shadow-lg border border-slate-200 p-8 text-center mb-8 relative overflow-hidden">
+                                <div className="absolute inset-0 opacity-5 bg-[radial-gradient(#0f172a_1px,transparent_1px)] [background-size:16px_16px]"></div>
+                                <div className="relative z-10">
+                                    <h2 className="text-3xl font-extrabold text-slate-800 mb-2">Hasil Akhir</h2>
+                                    <div className="flex justify-center gap-8 my-8">
+                                        <div className="text-center p-4 bg-teal-50 rounded-2xl border border-teal-100">
+                                            <div className="text-5xl font-black text-teal-600 mb-1">{scoreInfo.percent}</div>
+                                            <div className="text-xs uppercase tracking-widest opacity-70 font-bold text-teal-800">Skor</div>
+                                        </div>
+                                        <div className="text-center p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                                            <div className="text-5xl font-black text-slate-800 mb-1">{scoreInfo.correct}</div>
+                                            <div className="text-xs uppercase tracking-widest opacity-70 font-bold text-slate-600">Benar</div>
+                                        </div>
+                                    </div>
+                                    <button onClick={reset} className="inline-flex items-center gap-2 bg-slate-900 text-white px-8 py-4 rounded-xl font-bold hover:bg-black transition shadow-lg hover:shadow-xl transform hover:-translate-y-1">
+                                        <Icons.Refresh className="w-5 h-5"/> Ulangi Latihan
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {questions.map((q, index) => {
+                            const VisComp = q.visual ? Visuals[q.visual] : null;
+                            const isCorrect = submitted ? checkCorrect(q, userAnswers[q.id]) : null;
+                            const borderColor = submitted ? (isCorrect ? 'border-teal-500 bg-teal-50/10' : 'border-rose-500 bg-rose-50/10') : 'border-slate-200';
+
+                            return (
+                                <div key={q.id} className={`bg-white rounded-2xl shadow-sm border-l-4 p-6 md:p-8 transition-all ${borderColor}`}>
+                                    <div className="flex justify-between items-start mb-6">
+                                        <span className="bg-slate-100 text-slate-600 px-3 py-1 rounded text-xs font-bold uppercase tracking-wider border border-slate-200">
+                                            Soal {index + 1}
+                                        </span>
+                                        {submitted && (
+                                            isCorrect ? <span className="text-teal-600 font-bold flex items-center gap-1 bg-teal-50 px-3 py-1 rounded-full border border-teal-100"><Icons.CheckCircle className="w-4 h-4"/> Benar</span> 
+                                            : <span className="text-rose-500 font-bold flex items-center gap-1 bg-rose-50 px-3 py-1 rounded-full border border-rose-100"><Icons.XCircle className="w-4 h-4"/> Salah</span>
+                                        )}
+                                    </div>
+
+                                    <h3 className="text-lg font-semibold text-slate-800 mb-8 leading-relaxed">{q.text}</h3>
+
+                                    {VisComp && (
+                                        <div className="mb-8 p-6 bg-slate-50 rounded-2xl border border-slate-200 flex justify-center shadow-inner">
+                                            <VisComp />
+                                        </div>
+                                    )}
+
+                                    {/* Opsi Jawaban */}
+                                    <div className="space-y-3 mb-6">
+                                        {q.type === 'single' && q.options.map((opt, i) => (
+                                            <button key={i} 
+                                                disabled={submitted}
+                                                onClick={() => handleAnswer(q.id, opt, 'single')}
+                                                className={`w-full p-4 text-left rounded-xl border-2 transition-all flex items-center gap-4 group
+                                                ${userAnswers[q.id] === opt ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500' : 'border-slate-200 hover:border-indigo-300 hover:bg-slate-50'}
+                                                ${submitted && opt === q.correctAnswer ? '!bg-teal-100 !border-teal-600 !text-teal-900 ring-1 ring-teal-600' : ''}
+                                                ${submitted && userAnswers[q.id] === opt && opt !== q.correctAnswer ? '!bg-rose-100 !border-rose-500 !text-rose-900' : ''}
+                                                `}>
+                                                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${userAnswers[q.id]===opt ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-500 group-hover:bg-white group-hover:text-indigo-500'}`}>{String.fromCharCode(65+i)}</div>
+                                                <span className="text-sm font-medium">{opt}</span>
+                                            </button>
+                                        ))}
+
+                                        {q.type === 'complex' && q.options.map((opt, i) => {
+                                            const active = (userAnswers[q.id] || []).includes(opt);
+                                            return (
+                                                <button key={i} 
+                                                    disabled={submitted}
+                                                    onClick={() => handleAnswer(q.id, opt, 'complex')}
+                                                    className={`w-full p-4 text-left rounded-xl border-2 transition-all flex items-center gap-4 group
+                                                    ${active ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-500' : 'border-slate-200 hover:border-amber-300 hover:bg-slate-50'}
+                                                    ${submitted && q.correctAnswer.includes(opt) ? '!bg-teal-100 !border-teal-600 !text-teal-900 ring-1 ring-teal-600' : ''}
+                                                    `}>
+                                                    <div className={`w-6 h-6 rounded flex items-center justify-center text-xs font-bold border transition-colors ${active ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-300 text-transparent group-hover:border-amber-400'}`}>✓</div>
+                                                    <span className="text-sm font-medium">{opt}</span>
+                                                </button>
+                                            )
+                                        })}
+
+                                        {q.type === 'matrix' && (
+                                            <div className="space-y-4">
+                                                {q.rows.map((row) => {
+                                                    const ans = (userAnswers[q.id] || {})[row.id];
+                                                    const isRowCorrect = submitted ? ans === row.isTrue : null;
+                                                    return (
+                                                        <div key={row.id} className={`p-5 rounded-xl bg-white border-2 shadow-sm ${submitted && !isRowCorrect ? 'border-rose-200 bg-rose-50' : 'border-slate-100'}`}>
+                                                            <p className="text-sm text-slate-800 mb-4 font-semibold leading-snug">{row.text}</p>
+                                                            <div className="flex gap-3">
+                                                                <button disabled={submitted} onClick={() => handleAnswer(q.id, {rowId: row.id, choice: true}, 'matrix')} className={`flex-1 py-3 text-sm font-bold rounded-lg border transition-all ${ans===true ? 'bg-emerald-600 border-emerald-600 text-white shadow-md' : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700'}`}>Benar</button>
+                                                                <button disabled={submitted} onClick={() => handleAnswer(q.id, {rowId: row.id, choice: false}, 'matrix')} className={`flex-1 py-3 text-sm font-bold rounded-lg border transition-all ${ans===false ? 'bg-rose-600 border-rose-600 text-white shadow-md' : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700'}`}>Salah</button>
+                                                            </div>
+                                                        </div>
+                                                    )
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Pembahasan */}
+                                    {submitted && (
+                                        <div className="mt-6 p-5 bg-blue-50/50 rounded-xl border border-blue-100 text-sm text-slate-700 leading-relaxed">
+                                            <span className="font-bold text-blue-700 block mb-2 flex items-center gap-2"><Icons.BookOpen className="w-4 h-4"/> Pembahasan:</span>
+                                            {q.explanation}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+
+                        {!submitted && (
+                            <div className="sticky bottom-4 z-40 bg-white/80 backdrop-blur-md p-2 rounded-2xl shadow-xl border border-slate-200 max-w-md mx-auto">
+                                <button onClick={finish} className="w-full py-4 bg-slate-900 text-white text-lg font-bold rounded-xl shadow-lg hover:bg-black transition-all transform hover:-translate-y-1 flex items-center justify-center gap-3">
+                                    <Icons.CheckSquare className="w-5 h-5" /> Kumpulkan Jawaban
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
